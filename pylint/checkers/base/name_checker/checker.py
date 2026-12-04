@@ -555,14 +555,17 @@ class NameChecker(_BasicChecker):
                         node, (nodes.For, nodes.While)
                     )
                 ):
-                    if not self._meets_exception_for_non_consts(
+                    node_type = (
+                        self._name_type_in_main_block(node)
+                        if _in_dunder_main_block(node)
+                        else "const"
+                    )
+                    if self._meets_exception_for_non_consts(
                         inferred_assign_type, node.name
                     ):
-                        node_type = (
-                            self._name_type_in_main_block(node)
-                            if _in_dunder_main_block(node)
-                            else "const"
-                        )
+                        # Exempt from `invalid-name`, but not from `disallowed-name`.
+                        self._check_disallowed_name(node_type, node.name, node)
+                    else:
                         self._check_name(node_type, node.name, node)
                 else:
                     node_type = "variable"
@@ -591,6 +594,9 @@ class NameChecker(_BasicChecker):
                             node,
                             disallowed_check_only=redefines_import,
                         )
+                    else:
+                        # Exempt from `invalid-name`, but not from `disallowed-name`.
+                        self._check_disallowed_name(node_type, node.name, node)
 
         # Check names defined in function scopes
         elif isinstance(frame, nodes.FunctionDef):
@@ -719,6 +725,23 @@ class NameChecker(_BasicChecker):
             pattern.match(name) for pattern in self._bad_names_rgxs_compiled
         )
 
+    def _check_disallowed_name(
+        self, node_type: str, name: str, node: nodes.NodeNG
+    ) -> bool:
+        """Emit ``disallowed-name`` if the name is disallowed.
+
+        Returns whether the name was reported.
+        """
+        if self._name_allowed_by_regex(name=name):
+            return False
+        if not self._name_disallowed_by_regex(name=name):
+            return False
+        self.linter.stats.increase_bad_name(node_type, 1)
+        self.add_message(
+            "disallowed-name", node=node, args=name, confidence=interfaces.HIGH
+        )
+        return True
+
     def _check_name(
         self,
         node_type: str,
@@ -736,13 +759,9 @@ class NameChecker(_BasicChecker):
                     return True
             return False
 
-        if self._name_allowed_by_regex(name=name):
+        if self._check_disallowed_name(node_type, name, node):
             return
-        if self._name_disallowed_by_regex(name=name):
-            self.linter.stats.increase_bad_name(node_type, 1)
-            self.add_message(
-                "disallowed-name", node=node, args=name, confidence=interfaces.HIGH
-            )
+        if self._name_allowed_by_regex(name=name):
             return
         regexp = self._name_regexps[node_type]
         match = regexp.match(name)

@@ -1,0 +1,4 @@
+Fix a false negative for ``disallowed-name`` when a name is assigned a non-constant
+value that exempts it from ``invalid-name``.
+
+Closes #10679
