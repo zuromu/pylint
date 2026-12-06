@@ -1,0 +1,5 @@
+``used-before-assignment`` is now reported when a variable defined in a ``try``
+block is used inside the ``try`` (or ``else``) block and then accessed in an
+``except`` or ``finally`` handler.
+
+Closes #9941

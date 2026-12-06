@@ -673,6 +673,7 @@ class NamesConsumer:
         self.consumed = {}
         self.consumed_uncertain = defaultdict(list)
         self.consumed_via_else_continue: dict[str, nodes.NodeNG] = {}
+        self.consumed_in_try: dict[str, set[nodes.Try]] = {}
 
         self.names_under_always_false_test: set[str] = set()
         self.names_defined_under_one_branch_only: set[str] = set()
@@ -708,11 +709,61 @@ scope_type : {self.scope_type}
     def restore_for_recheck(self, name: str) -> None:
         """Restore ``name`` so uses outside an exempting scope are rechecked."""
         self.consumed_via_else_continue.pop(name, None)
+        self.consumed_in_try.pop(name, None)
         self.consumed.pop(name, None)
         self.to_consume[name] = copy.copy(self.node.locals[name])
         self.consumed_uncertain.pop(name, None)
         self.names_under_always_false_test.discard(name)
         self.names_defined_under_one_branch_only.discard(name)
+
+    def record_consumed_in_try(
+        self, node: nodes.Name, found_nodes: list[nodes.NodeNG]
+    ) -> None:
+        """Record enclosing ``Try`` nodes whose ``try``/``else`` block contains
+        ``node`` and whose ``try`` body defines ``node.name``.
+
+        A later access inside a corresponding ``except`` or ``finally`` block
+        restores the name so uncertainty is re-evaluated.
+        """
+        enclosing_tries: set[nodes.Try] = set()
+        child: nodes.NodeNG = node
+        parent = node.parent
+        while parent is not None and parent is not self.node:
+            if isinstance(parent, nodes.Try) and (
+                child in parent.body or (parent.finalbody and child in parent.orelse)
+            ):
+                enclosing_tries.add(parent)
+            child = parent
+            parent = parent.parent
+        if not enclosing_tries:
+            return
+
+        matching_tries: set[nodes.Try] = set()
+        for other_node in found_nodes:
+            try_node, try_child = utils.get_node_first_ancestor_of_type_and_its_child(
+                other_node.statement(), nodes.Try
+            )
+            if (
+                try_node is not None
+                and try_node in enclosing_tries
+                and try_child in try_node.body
+            ):
+                matching_tries.add(try_node)
+        if matching_tries:
+            self.consumed_in_try[node.name] = matching_tries
+
+    def is_used_in_try_handler_or_finally(self, node: nodes.Name) -> bool:
+        """Return True if ``node.name`` was consumed in a ``try``/``else`` block
+        and ``node`` is now inside a corresponding ``except`` or ``finally`` block.
+        """
+        try_nodes = self.consumed_in_try.get(node.name)
+        if not try_nodes:
+            return False
+        return any(
+            any(handler.parent_of(node) for handler in try_node.handlers)
+            or any(stmt.parent_of(node) for stmt in try_node.finalbody)
+            for try_node in try_nodes
+        )
 
     def get_next_to_consume(self, node: nodes.Name) -> list[nodes.NodeNG] | None:
         """Return a list of the nodes that define `node` from this scope.
@@ -2120,6 +2171,8 @@ class VariablesChecker(BaseChecker):
             )
         ) is not None and not exempting_scope.parent_of(node):
             current_consumer.restore_for_recheck(node.name)
+        elif current_consumer.is_used_in_try_handler_or_finally(node):
+            current_consumer.restore_for_recheck(node.name)
 
         # If the name has already been consumed, only check it's not a loop
         # variable used outside the loop.
@@ -2307,7 +2360,9 @@ class VariablesChecker(BaseChecker):
         elif (
             isinstance(defstmt, nodes.ClassDef) and defnode not in defframe.type_params
         ):
-            return self._is_first_level_self_reference(node, defstmt, found_nodes)
+            return self._is_first_level_self_reference(
+                node, defstmt, found_nodes, current_consumer
+            )
 
         elif isinstance(defnode, nodes.NamedExpr):
             if isinstance(defnode.parent, nodes.IfExp):
@@ -2320,6 +2375,7 @@ class VariablesChecker(BaseChecker):
                     )
                     return (VariableVisitConsumerAction.RETURN, found_nodes)
 
+        current_consumer.record_consumed_in_try(node, found_nodes)
         return (VariableVisitConsumerAction.RETURN, found_nodes)
 
     def _report_unfound_name_definition(
@@ -2864,6 +2920,7 @@ class VariablesChecker(BaseChecker):
         node: nodes.Name,
         defstmt: nodes.ClassDef,
         found_nodes: list[nodes.NodeNG],
+        current_consumer: NamesConsumer,
     ) -> tuple[VariableVisitConsumerAction, list[nodes.NodeNG] | None]:
         """Check if a first level method's annotation or default values
         refers to its own class, and return a consumer action.
@@ -2879,6 +2936,7 @@ class VariablesChecker(BaseChecker):
             match node.parent:
                 case nodes.Call(parent=nodes.Arguments()):
                     return (VariableVisitConsumerAction.CONTINUE, None)
+        current_consumer.record_consumed_in_try(node, found_nodes)
         return (VariableVisitConsumerAction.RETURN, found_nodes)
 
     @staticmethod

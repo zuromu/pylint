@@ -1,0 +1,8 @@
+used-before-assignment:15:14:15:19:used_in_try_and_except:Using variable 'value' before assignment:CONTROL_FLOW
+used-before-assignment:25:14:25:19:used_in_try_and_finally:Using variable 'value' before assignment:CONTROL_FLOW
+used-before-assignment:37:14:37:19:used_in_else_and_finally:Using variable 'value' before assignment:CONTROL_FLOW
+possibly-used-before-assignment:87:14:87:19:conditional_before_try:Possibly using variable 'value' before assignment:CONTROL_FLOW
+used-before-assignment:98:14:98:19:class_defined_in_try:Using variable 'Local' before assignment:CONTROL_FLOW
+used-before-assignment:110:18:110:23:nested_try_in_except:Using variable 'value' before assignment:CONTROL_FLOW
+used-before-assignment:123:14:123:19:nested_try_in_try:Using variable 'value' before assignment:CONTROL_FLOW
+used-before-assignment:142:14:142:19:used_in_try_defined_after_try:Using variable 'value' before assignment:HIGH
