@@ -1,0 +1,5 @@
+Fix a false positive for ``no-name-in-module`` when a standard-library module
+could not be fully loaded by astroid, for example when the standard library is
+installed behind a symlink.
+
+Closes #11955

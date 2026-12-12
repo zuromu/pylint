@@ -104,6 +104,34 @@ def _wildcard_import_binds(stmt: nodes.ImportFrom, name: str) -> bool:
         return False
 
 
+def _is_unloadable_stdlib_module(module: nodes.Module) -> bool:
+    """Check whether a stdlib module could not be fully loaded by astroid.
+
+    astroid builds an empty stub for a C extension whose location it does not
+    trust, for example when the standard library is reached through a symlink.
+    Every attribute of such a module then looks missing, so names coming from
+    it (directly or through a wildcard import) must not be reported.
+
+    See https://github.com/pylint-dev/pylint/issues/11955.
+    """
+    if not astroid.modutils.is_stdlib_module(module.name):
+        return False
+    if module.file == "<?>":
+        return True
+    for import_node in module.nodes_of_class(nodes.ImportFrom):
+        if not any(name == "*" for name, _ in import_node.names):
+            continue
+        try:
+            imported = import_node.do_import_module(import_node.modname)
+        except astroid.AstroidBuildingError:
+            # The star-imported module is unavailable as well, so the names
+            # it provides cannot be checked.
+            return True
+        if imported.file == "<?>":
+            return True
+    return False
+
+
 def _get_unpacking_extra_info(node: nodes.Assign, inferred: InferenceResult) -> str:
     """Return extra information to add to the message for unpacking-non-sequence
     and unbalanced-tuple/dict-unpacking errors.
@@ -3548,6 +3576,8 @@ class VariablesChecker(BaseChecker):
                 # Unable to import `name` from `module`. Since `name` may itself be a
                 # module, we first check if it matches the ignored modules.
                 if is_module_ignored(f"{module.qname()}.{name}", self._ignored_modules):
+                    return None
+                if _is_unloadable_stdlib_module(module):
                     return None
                 self.add_message(
                     "no-name-in-module", args=(name, module.name), node=node

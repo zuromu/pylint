@@ -6,6 +6,7 @@ import os
 import re
 import sys
 from pathlib import Path
+from unittest.mock import patch
 
 import astroid
 from astroid import nodes
@@ -214,6 +215,73 @@ class TestShadowedModuleAlias(CheckerTestCase):
             assert linter.reporter.finalize().strip() == ""
         finally:
             sys.path.pop(0)
+
+
+class TestUnloadableStdlibModule(CheckerTestCase):
+    """Don't report missing names for a stdlib module astroid could not load.
+
+    Regression test for https://github.com/pylint-dev/pylint/issues/11955:
+    when the standard library is reached through a symlink, astroid does not
+    recognize a C extension as part of it and builds an empty stub instead.
+    Every attribute of the stub then looks missing.
+    """
+
+    CHECKER_CLASS = variables.VariablesChecker
+
+    def _walk_with_unloadable_stdlib(self, code: str) -> list[MessageTest]:
+        node = astroid.parse(code)
+        with patch("astroid.manager.is_stdlib_path", return_value=False):
+            astroid.MANAGER.clear_cache()
+            try:
+                self.walk(node)
+            finally:
+                astroid.MANAGER.clear_cache()
+        return self.linter.release_messages()
+
+    def test_c_extension(self) -> None:
+        assert not self._walk_with_unloadable_stdlib("from math import ceil\nceil(1.0)")
+
+    def test_name_from_star_imported_c_extension(self) -> None:
+        assert not self._walk_with_unloadable_stdlib(
+            "from decimal import Decimal\nDecimal(1)"
+        )
+
+    def test_non_stdlib_module_still_reported(self) -> None:
+        messages = self._walk_with_unloadable_stdlib(
+            "from pylint.checkers import does_not_exist"
+        )
+        assert [
+            message.args
+            for message in messages
+            if message.msg_id == "no-name-in-module"
+        ] == [("does_not_exist", "pylint.checkers")]
+
+    def test_stdlib_module_without_unloadable_imports_still_reported(self) -> None:
+        messages = self._walk_with_unloadable_stdlib(
+            "from collections import does_not_exist"
+        )
+        assert [
+            message.args
+            for message in messages
+            if message.msg_id == "no-name-in-module"
+        ] == [("does_not_exist", "collections")]
+
+    def test_stdlib_module_with_loadable_star_import_still_reported(self) -> None:
+        messages = self._walk_with_unloadable_stdlib("from dis import does_not_exist")
+        assert [
+            message.args
+            for message in messages
+            if message.msg_id == "no-name-in-module"
+        ] == [("does_not_exist", "dis")]
+
+    def test_unbuildable_star_import_is_not_reported(self) -> None:
+        package_dir = os.path.join(REGR_DATA_DIR, "unloadable_stdlib")
+        sys.path.insert(0, package_dir)
+        try:
+            messages = self._walk_with_unloadable_stdlib("from turtle import missing")
+        finally:
+            sys.path.pop(0)
+        assert [m for m in messages if m.msg_id == "no-name-in-module"] == []
 
 
 class TestUnusedArgumentInStubFile(CheckerTestCase):
