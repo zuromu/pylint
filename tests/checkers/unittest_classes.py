@@ -82,3 +82,28 @@ def test_super_init_not_called_is_not_raised_in_a_stub(
         exit=False,
     )
     assert [message.symbol for message in run.linter.reporter.messages] == expected
+
+
+def test_useless_parent_delegation_uninferable_default(tmp_path: Path) -> None:
+    module = tmp_path / "a.py"
+    module.write_text(
+        "from missing_module import *\n\n\n"
+        "class Base:\n"
+        "    def run(self, timeout=DEFAULT_TIMEOUT):\n"
+        "        return timeout\n\n\n"
+        "class Child(Base):\n"
+        "    def run(self, timeout=DEFAULT_TIMEOUT):\n"
+        "        return super().run(timeout=timeout)\n",
+        encoding="utf-8",
+    )
+    import subprocess
+    import sys
+
+    res = subprocess.run(
+        [sys.executable, "-m", "pylint", str(module)],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert "astroid-error" not in res.stdout
+    assert "F0002" not in res.stdout
