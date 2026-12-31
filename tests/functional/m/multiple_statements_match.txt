@@ -1,0 +1,3 @@
+multiple-statements:7:16:7:24:using_match:More than one statement on a single line:HIGH
+multiple-statements:14:24:14:32:guarded_match:More than one statement on a single line:HIGH
+multiple-statements:15:25:15:33:guarded_match:More than one statement on a single line:HIGH

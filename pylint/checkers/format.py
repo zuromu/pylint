@@ -550,6 +550,8 @@ class FormatChecker(BaseTokenChecker, BaseRawFileChecker):
             node.parent, nodes.Try
         ) and self._is_first_node_in_else_finally_body(node, node.parent):
             prev_line = self._infer_else_finally_line_number(node, node.parent)
+        elif isinstance(node.parent, nodes.MatchCase):
+            prev_line = (node.parent.guard or node.parent.pattern).tolineno
         elif isinstance(node.parent, nodes.Module):
             prev_line = 0
         else:
