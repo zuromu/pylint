@@ -1,0 +1,4 @@
+Fix a false positive for ``consider-using-with`` when an annotated assignment is
+used immediately in a ``with`` block.
+
+Closes #12320

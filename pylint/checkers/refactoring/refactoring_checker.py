@@ -2107,6 +2107,10 @@ class RefactoringChecker(checkers.BaseTokenChecker):
         self._append_context_managers_to_stack(node)
         self.visit_return(node)  # remaining checks are identical as for return nodes
 
+    @utils.only_required_for_messages("consider-using-with")
+    def visit_annassign(self, node: nodes.AnnAssign) -> None:
+        self._append_context_managers_to_stack(node)
+
     @utils.only_required_for_messages(
         "simplify-boolean-expression",
         "consider-using-ternary",
@@ -2139,12 +2143,19 @@ class RefactoringChecker(checkers.BaseTokenChecker):
             suggestion = f"{truth_value.as_string()} if {cond.as_string()} else {false_value.as_string()}"
         self.add_message(message, node=node, args=(suggestion,), confidence=INFERENCE)
 
-    def _append_context_managers_to_stack(self, node: nodes.Assign) -> None:
+    def _append_context_managers_to_stack(
+        self, node: nodes.Assign | nodes.AnnAssign
+    ) -> None:
         if _is_inside_context_manager(node):
             # if we are inside a context manager itself, we assume that it will handle
             # the resource management itself.
             return
-        if isinstance(node.targets[0], (nodes.Tuple, nodes.List, nodes.Set)):
+        if isinstance(node, nodes.AnnAssign):
+            if node.value is None:
+                return
+            assignees = [node.target]
+            values = [node.value]
+        elif isinstance(node.targets[0], (nodes.Tuple, nodes.List, nodes.Set)):
             assignees = node.targets[0].elts
             value = utils.safe_infer(node.value)
             if value is None or not hasattr(value, "elts"):

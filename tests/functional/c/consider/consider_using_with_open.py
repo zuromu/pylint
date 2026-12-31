@@ -159,3 +159,14 @@ class TestControlFlow:
         if predicate:
             return open("foo", encoding="utf8")  # must not trigger
         return open("bar", encoding="utf8")  # must not trigger
+
+    def test_annotated_assignment_used_in_with(self):
+        file_handle: object = open("foo", encoding="utf8")  # must not trigger
+        with file_handle:
+            return file_handle.read()
+
+    def test_annotated_assignment_without_value_then_used_in_with(self):
+        file_handle: object
+        file_handle = open("foo", encoding="utf8")  # must not trigger
+        with file_handle:
+            return file_handle.read()
