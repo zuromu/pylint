@@ -445,6 +445,17 @@ class NameChecker(_BasicChecker):
 
     visit_asyncfunctiondef = visit_functiondef
 
+    @utils.only_required_for_messages("disallowed-name")
+    def visit_lambda(self, node: nodes.Lambda) -> None:
+        """Check for disallowed names in lambda arguments.
+
+        Only ``disallowed-name`` is reported: naming styles have never
+        applied to lambda arguments, and extending them to every
+        parameter kind is a separate discussion (#11376).
+        """
+        for arg in node.args.arguments:
+            self._check_name("argument", arg.name, arg, disallowed_check_only=True)
+
     @utils.only_required_for_messages(
         "disallowed-name",
         "invalid-name",

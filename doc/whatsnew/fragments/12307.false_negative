@@ -1,0 +1,6 @@
+Fixed a false negative in ``disallowed-name`` where the argument names of a
+lambda expression, in any parameter position, were never checked. Only the
+``def`` equivalent was reported. Naming styles still do not apply to lambda
+arguments.
+
+Closes #12307
