@@ -552,6 +552,8 @@ class FormatChecker(BaseTokenChecker, BaseRawFileChecker):
             prev_line = self._infer_else_finally_line_number(node, node.parent)
         elif isinstance(node.parent, nodes.Module):
             prev_line = 0
+        elif isinstance(node.parent, nodes.MatchCase):
+            prev_line = node.parent.fromlineno
         else:
             prev_line = node.parent.statement().fromlineno
         line = node.fromlineno

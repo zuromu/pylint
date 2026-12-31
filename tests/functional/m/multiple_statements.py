@@ -63,3 +63,17 @@ except:
     pass
 else: pass  # [multiple-statements]
 finally: pass  # [multiple-statements]
+
+
+def check_inline_match_case(value):
+    match value:
+        case 1: return 1  # [multiple-statements]
+        case _:
+            return 0
+
+
+def check_guarded_match_case(value):
+    match value:
+        case 1 if value: return 1  # [multiple-statements]
+        case _:
+            return 0

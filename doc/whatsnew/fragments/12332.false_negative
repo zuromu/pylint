@@ -1,0 +1,4 @@
+Fix a false negative for ``multiple-statements`` when a ``match`` case body
+starts on the same line as the case header.
+
+Closes #12332
