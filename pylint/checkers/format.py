@@ -163,6 +163,9 @@ class TokenWrapper:
     def start_col(self, idx: int) -> int:
         return self._tokens[idx][2][1]
 
+    def end_line(self, idx: int) -> int:
+        return self._tokens[idx][3][0]
+
     def line(self, idx: int) -> str:
         return self._tokens[idx][4]
 
@@ -738,7 +741,12 @@ class FormatChecker(BaseTokenChecker, BaseRawFileChecker):
             # We don't test for trailing whitespaces in strings
             # See https://github.com/pylint-dev/pylint/issues/6936
             # and https://github.com/pylint-dev/pylint/issues/3822
-            if tokens.type(line_start) != tokenize.STRING:
+            # and https://github.com/pylint-dev/pylint/issues/12330
+            line_starts_with_string = tokens.type(line_start) == tokenize.STRING
+            string_spans_lines = line_starts_with_string and (
+                tokens.start_line(line_start) != tokens.end_line(line_start)
+            )
+            if not string_spans_lines:
                 self.check_trailing_whitespace_ending(line, lineno + offset)
 
         # This check is purposefully simple and doesn't rstrip since this is running

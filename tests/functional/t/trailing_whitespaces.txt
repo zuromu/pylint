@@ -3,3 +3,6 @@ trailing-whitespace:7:73:None:None::Trailing whitespace:HIGH
 trailing-whitespace:10:46:None:None::Trailing whitespace:HIGH
 trailing-whitespace:15:3:None:None::Trailing whitespace:HIGH
 trailing-whitespace:20:3:None:None::Trailing whitespace:HIGH
+trailing-whitespace:45:32:None:None::Trailing whitespace:HIGH
+trailing-whitespace:49:35:None:None::Trailing whitespace:HIGH
+trailing-whitespace:53:42:None:None::Trailing whitespace:HIGH

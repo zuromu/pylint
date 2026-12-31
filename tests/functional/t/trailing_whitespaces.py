@@ -39,3 +39,16 @@ example(
     more text
 """,
 )
+
+# Regression test for https://github.com/pylint-dev/pylint/issues/12330
+# +1: [trailing-whitespace]
+"""One-line module docstring.""" 
+
+class C12330:  # pylint: disable=too-few-public-methods
+    # +1: [trailing-whitespace]
+    """One-line class docstring.""" 
+
+    def method(self):
+        # +1: [trailing-whitespace]
+        """One-line function docstring.""" 
+        return self
