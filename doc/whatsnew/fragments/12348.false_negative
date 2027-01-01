@@ -1,0 +1,3 @@
+Fix a false negative for ``consider-using-join`` when the accumulator initializer carries a type annotation, for example ``result: str = ""``.
+
+Closes #12348

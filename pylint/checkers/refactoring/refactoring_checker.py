@@ -2299,11 +2299,16 @@ class RefactoringChecker(checkers.BaseTokenChecker):
         if not (isinstance(for_loop, nodes.For) and len(for_loop.body) == 1):
             return
         assign = for_loop.previous_sibling()
-        if not isinstance(assign, nodes.Assign):
+        if isinstance(assign, nodes.Assign):
+            assign_targets = assign.targets
+        elif isinstance(assign, nodes.AnnAssign):
+            # An annotated initializer, e.g. ``result: str = ""``.
+            assign_targets = [assign.target]
+        else:
             return
         result_assign_names = {
             target.name
-            for target in assign.targets
+            for target in assign_targets
             if isinstance(target, nodes.AssignName)
         }
 

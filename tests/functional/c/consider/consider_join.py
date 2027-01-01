@@ -159,3 +159,8 @@ for number in ['1', '2', '3']:
 result = ''
 for number in ['1', '2', '3']:
     result += f' {number} {number} {number} '  # f-string contains several names
+
+# The accumulator initializer can carry a type annotation (issue #12348)
+result: str = ''
+for number in ['1', '2', '3']:
+    result += number  # [consider-using-join]
